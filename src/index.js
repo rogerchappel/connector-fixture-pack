@@ -222,7 +222,7 @@ function validateEntries(file, entries, findings, requiredKeys) {
 
   const ids = new Set();
   entries.forEach((entry, index) => {
-    if (!isObject(entry)) {
+    if (Array.isArray(entry) || entry === null || typeof entry !== "object") {
       findings.push(finding("error", file, `Entry ${index} must be an object.`));
       return;
     }

@@ -52,6 +52,27 @@ function isValid(schema, value) {
   return true;
 }
 
+test("reports malformed collection entries without throwing in every entry file", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "connector-fixture-pack-entry-shapes-"));
+  try {
+    await initBundle(directory, { name: "invalid-entry-shapes" });
+    const malformed = [null, "primitive", [], 42];
+    for (const file of ["requests.json", "responses.json", "approvals.json"]) {
+      await writeFile(path.join(directory, file), `${JSON.stringify(malformed)}\n`);
+    }
+
+    const report = await lintBundle(directory);
+    assert.equal(report.ok, false);
+    for (const file of ["requests.json", "responses.json", "approvals.json"]) {
+      for (let index = 0; index < malformed.length; index += 1) {
+        assert.ok(report.findings.some((item) => item.file === file && item.message === `Entry ${index} must be an object.`));
+      }
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("lints a complete CRM bundle", async () => {
   const report = await lintBundle("fixtures/crm-basic");
   assert.equal(report.ok, true);

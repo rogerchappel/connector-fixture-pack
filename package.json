@@ -30,7 +30,9 @@
     "smoke": "node bin/connector-fixture-pack.js lint fixtures/crm-basic && node bin/connector-fixture-pack.js render fixtures/crm-basic",
     "build": "node scripts/check-package.js",
     "package:smoke": "node scripts/package-smoke.js",
-    "release:check": "npm run lint && npm test && npm run build && npm run smoke && npm run package:smoke"
+    "release:check": "npm run lint && npm test && npm run build && npm run smoke && npm run package:smoke",
+    "package:contents": "npm_config_ignore_scripts=true npm pack --dry-run --json",
+    "prepack": "npm run lint && npm test && npm run build && npm run smoke && npm run package:contents"
   },
   "keywords": [
     "agent-skills",

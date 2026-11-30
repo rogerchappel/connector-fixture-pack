@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-const output = execFileSync("npm", ["pack", "--dry-run", "--json"], {
+const output = execFileSync("npm", ["run", "package:contents", "--silent"], {
   encoding: "utf8"
 });
 const [pack] = JSON.parse(output);

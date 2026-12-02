@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const REQUIRED_FILES = [
@@ -23,7 +23,6 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
 const RESPONSE_STATUSES = new Set(["dry_run", "mocked", "blocked"]);
 
 export async function initBundle(directory, options = {}) {
-  await mkdir(directory, { recursive: true });
   const name = options.name ?? path.basename(directory);
   const files = sampleBundle(name);
 
@@ -41,8 +40,21 @@ export async function initBundle(directory, options = {}) {
     throw new Error(`Cannot initialize bundle: existing required file(s): ${conflicts.join(", ")}.`);
   }
 
-  for (const [file, content] of Object.entries(files)) {
-    await writeJson(path.join(directory, file), content, { flag: "wx" });
+  await mkdir(directory, { recursive: true });
+  const created = [];
+  try {
+    for (const [file, content] of Object.entries(files)) {
+      const fullPath = path.join(directory, file);
+      if (options.writeFile) {
+        await options.writeFile(fullPath, `${JSON.stringify(content, null, 2)}\n`, { flag: "wx" });
+      } else {
+        await writeJson(fullPath, content, { flag: "wx" });
+      }
+      created.push(fullPath);
+    }
+  } catch (error) {
+    await Promise.all(created.map((fullPath) => rm(fullPath, { force: true })));
+    throw error;
   }
 
   return {

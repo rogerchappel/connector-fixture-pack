@@ -73,6 +73,35 @@ test("reports malformed collection entries without throwing in every entry file"
   }
 });
 
+test("initialization conflict leaves the directory without new required files", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "connector-fixture-pack-init-conflict-"));
+  try {
+    await writeFile(path.join(directory, "requests.json"), "keep me");
+    await assert.rejects(initBundle(directory), /existing required file.*requests\.json/);
+    assert.deepEqual(await readdir(directory), ["requests.json"]);
+    assert.equal(await readFile(path.join(directory, "requests.json"), "utf8"), "keep me");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("initialization rolls back files created before a write failure", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "connector-fixture-pack-init-rollback-"));
+  let calls = 0;
+  const writeFile = async (...args) => {
+    calls += 1;
+    if (calls === 3) throw new Error("simulated write failure");
+    const [file, value, options] = args;
+    return import("node:fs/promises").then(({ writeFile: write }) => write(file, value, options));
+  };
+  try {
+    await assert.rejects(initBundle(directory, { writeFile }), /simulated write failure/);
+    assert.deepEqual(await readdir(directory), []);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("lints a complete CRM bundle", async () => {
   const report = await lintBundle("fixtures/crm-basic");
   assert.equal(report.ok, true);

@@ -260,6 +260,11 @@ function validateRequestShape(requests, findings) {
     for (const field of ["id", "connector", "operation", "method", "path"]) {
       validateNonEmptyString("requests.json", request, index, field, findings);
     }
+    for (const field of Object.keys(request)) {
+      if (!["id", "connector", "operation", "method", "path", "body"].includes(field)) {
+        findings.push(finding("error", "requests.json", `Entry ${index} contains undeclared property ${field}.`));
+      }
+    }
     validateObjectField("requests.json", request, index, "body", findings);
   });
 }

@@ -976,3 +976,23 @@ test("rejects empty and duplicate entry IDs deterministically", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("lint rejects undeclared request fields while accepting the valid fixture", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "connector-fixture-pack-"));
+  try {
+    await initBundle(directory);
+    const requestsPath = path.join(directory, "requests.json");
+    const requests = JSON.parse(await readFile(requestsPath, "utf8"));
+    const validReport = await lintBundle(directory);
+    assert.equal(validReport.ok, true, JSON.stringify(validReport.findings));
+
+    requests[0].unexpected = "not in request.schema.json";
+    await writeFile(requestsPath, `${JSON.stringify(requests, null, 2)}\n`);
+    const report = await lintBundle(directory);
+    assert.equal(report.ok, false);
+    assert.ok(report.findings.some((item) => item.file === "requests.json" && item.message === "Entry 0 contains undeclared property unexpected."));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

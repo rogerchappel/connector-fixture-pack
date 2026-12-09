@@ -98,6 +98,23 @@ export async function lintBundle(directory) {
   return result(directory, bundle, findings);
 }
 
+export async function renderSarif(report) {
+  const ruleId = (item) => item.file === "bundle" ? "secret-like-value" : `fixture-${item.file.replace(/\.json$/, "")}`;
+  return {
+    version: "2.1.0",
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    runs: [{
+      tool: { driver: { name: "connector-fixture-pack", rules: [...new Map(report.findings.map((item) => [ruleId(item), { id: ruleId(item), shortDescription: { text: ruleId(item).replaceAll("-", " ") } }])).values()] } },
+      results: report.findings.map((item) => ({
+        ruleId: ruleId(item),
+        level: item.severity === "error" ? "error" : "warning",
+        message: { text: item.message },
+        locations: [{ physicalLocation: { artifactLocation: { uri: item.file }, region: { startLine: 1 } } }]
+      }))
+    }]
+  };
+}
+
 export async function renderReviewPack(directory) {
   const report = await lintBundle(directory);
   const metadata = isObject(report.bundle["bundle.json"])

@@ -996,3 +996,13 @@ test("lint rejects undeclared request fields while accepting the valid fixture",
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("SARIF rendering maps lint findings to stable rules and source locations", async () => {
+  const { renderSarif } = await import("../src/index.js");
+  const report = await lintBundle("fixtures/messaging-risky");
+  const sarif = await renderSarif(report);
+  assert.equal(sarif.version, "2.1.0");
+  assert.ok(sarif.runs[0].results.length > 0);
+  assert.ok(sarif.runs[0].results.every((item) => item.ruleId && item.locations[0].physicalLocation.artifactLocation.uri && item.locations[0].physicalLocation.region.startLine === 1));
+  assert.ok(sarif.runs[0].tool.driver.rules.some((item) => item.id === sarif.runs[0].results[0].ruleId));
+});

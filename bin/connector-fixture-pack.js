@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { initBundle, lintBundle, renderReviewPack } from "../src/index.js";
+import { initBundle, lintBundle, renderReviewPack, renderSarif } from "../src/index.js";
 
 const usage = `connector-fixture-pack
 
 Usage:
   connector-fixture-pack init <dir>
-  connector-fixture-pack lint <dir>
+  connector-fixture-pack lint <dir> [--sarif <file>]
   connector-fixture-pack render <dir>`;
 
 class UsageError extends Error {}
@@ -28,17 +28,21 @@ function parseArgs(args) {
   if (target.startsWith("-")) {
     throw new UsageError(`Unknown option: ${target}`);
   }
+  let sarifFile;
   if (extra.length > 0) {
-    const argument = extra[0];
-    const label = argument.startsWith("-") ? "Unknown option" : "Unexpected argument";
-    throw new UsageError(`${label}: ${argument}`);
+    if (command === "lint" && extra.length === 2 && extra[0] === "--sarif" && !extra[1].startsWith("-")) sarifFile = extra[1];
+    else {
+      const argument = extra[0];
+      const label = argument.startsWith("-") ? "Unknown option" : "Unexpected argument";
+      throw new UsageError(`${label}: ${argument}`);
+    }
   }
 
-  return { command, target, help: false };
+  return { command, target, sarifFile, help: false };
 }
 
 async function main() {
-  const { command, target, help } = parseArgs(process.argv.slice(2));
+  const { command, target, sarifFile, help } = parseArgs(process.argv.slice(2));
   if (help) {
     printHelp();
     return;
@@ -53,6 +57,7 @@ async function main() {
   if (command === "lint") {
     const result = await lintBundle(target);
     console.log(JSON.stringify({ ok: result.ok, findings: result.findings }, null, 2));
+    if (sarifFile) await (await import("node:fs/promises")).writeFile(sarifFile, `${JSON.stringify(await renderSarif(result), null, 2)}\n`);
     if (!result.ok) process.exitCode = 1;
     return;
   }

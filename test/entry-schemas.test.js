@@ -1,63 +1,29 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import Ajv2020 from "ajv/dist/2020.js";
 
 async function readJson(file) {
   return JSON.parse(await readFile(file, "utf8"));
 }
 
 function schemaErrors(schema, value) {
-  if (schema === null || typeof schema !== "object" || Array.isArray(schema)) {
-    return ["schema must be an object"];
-  }
-  if (schema.type === "object" && (typeof value !== "object" || value === null || Array.isArray(value))) {
-    return ["must be an object"];
-  }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return ["value must be an object"];
-  }
-  if (schema.required !== undefined && (!Array.isArray(schema.required) || !schema.required.every((field) => typeof field === "string"))) {
-    return ["schema.required must be an array of strings"];
-  }
-  if (schema.properties !== undefined && (schema.properties === null || typeof schema.properties !== "object" || Array.isArray(schema.properties))) {
-    return ["schema.properties must be an object"];
-  }
-  const required = schema.required ?? [];
-  const properties = schema.properties ?? {};
-  if (Object.values(properties).some((rules) => rules === null || typeof rules !== "object" || Array.isArray(rules))) {
-    return ["schema.properties entries must be objects"];
-  }
-
-  const errors = [];
-  for (const field of required) {
-    if (!(field in value)) errors.push(`missing ${field}`);
-  }
-  for (const [field, rules] of Object.entries(properties)) {
-    if (!(field in value)) continue;
-    if (rules.type && (rules.type === "array" ? !Array.isArray(value[field]) : typeof value[field] !== rules.type)) errors.push(`${field} must be ${rules.type}`);
-    if (rules.minLength && typeof value[field] === "string" && value[field].length < rules.minLength) {
-      errors.push(`${field} is too short`);
-    }
-    if (rules.pattern && typeof value[field] === "string" && !new RegExp(rules.pattern, "u").test(value[field])) {
-      errors.push(`${field} must match ${rules.pattern}`);
-    }
-  }
-  return errors;
+  const validator = new Ajv2020({ allErrors: true, strict: true });
+  const validate = validator.compile(schema);
+  return validate(value) ? [] : validate.errors.map(({ instancePath, keyword, params }) => {
+    if (keyword === "required") return `missing ${params.missingProperty}`;
+    if (keyword === "type") return `${instancePath.slice(1)} must be ${params.type}`;
+    if (keyword === "pattern") return `${instancePath.slice(1)} must match ${params.pattern}`;
+    return `${instancePath || "/"} ${keyword}`;
+  });
 }
 
-test("malformed schemas produce controlled diagnostics", () => {
-  const malformed = [
-    [null, "schema must be an object"],
-    [{ type: "object", required: null }, "schema.required must be an array of strings"],
-    [{ type: "object", properties: [] }, "schema.properties must be an object"],
-    [{ type: "object", properties: { name: null } }, "schema.properties entries must be objects"],
-  ];
-
-  for (const [schema, diagnostic] of malformed) {
-    assert.deepEqual(schemaErrors(schema, {}), [diagnostic]);
+test("malformed schemas are rejected by the standards-compliant compiler", () => {
+  for (const schema of [null, { type: "object", required: null }, { type: "object", properties: [] }, { type: "object", properties: { name: null } }]) {
+    assert.throws(() => schemaErrors(schema, {}));
   }
   assert.deepEqual(schemaErrors({ type: "object" }, {}), []);
-  assert.deepEqual(schemaErrors({ type: "object" }, null), ["must be an object"]);
+  assert.notDeepEqual(schemaErrors({ type: "object" }, null), []);
 });
 
 test("published approval schema accepts fixtures and rejects malformed fields", async () => {
@@ -101,4 +67,13 @@ test("every published schema rejects entries missing each required field", async
       assert.deepEqual(schemaErrors(schema, invalidEntry), [`missing ${field}`], `${name} missing ${field}`);
     }
   }
+});
+
+test("published schema constraints are enforced recursively", async () => {
+  const bundle = await readJson("schemas/bundle.schema.json");
+  const response = await readJson("schemas/response.schema.json");
+  assert.notDeepEqual(schemaErrors(bundle, { name: "x", version: "1", connectors: [] }), []);
+  assert.notDeepEqual(schemaErrors(bundle, { name: "x", version: "1", connectors: [""] }), []);
+  assert.notDeepEqual(schemaErrors(bundle, { name: "x", version: "1", connectors: ["crm"], extra: true }), []);
+  assert.notDeepEqual(schemaErrors(response, { id: "s", requestId: "r", status: "unknown", body: {} }), []);
 });

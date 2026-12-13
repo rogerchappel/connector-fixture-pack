@@ -32,7 +32,8 @@
     "package:smoke": "node scripts/package-smoke.js",
     "release:check": "npm run lint && npm test && npm run build && npm run smoke && npm run package:smoke",
     "package:contents": "npm_config_ignore_scripts=true npm pack --dry-run --json",
-    "prepack": "npm run lint && npm test && npm run build && npm run smoke && npm run package:contents"
+    "prepack": "npm run lint && npm test && npm run build && npm run smoke && npm run package:contents",
+    "prepack:check": "npm_config_ignore_scripts=false npm pack --dry-run --json"
   },
   "keywords": [
     "agent-skills",

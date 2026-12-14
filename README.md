@@ -47,10 +47,13 @@ npm pack --dry-run
 - `connector-fixture-pack lint <dir>` validates bundle files and prints JSON.
 - `connector-fixture-pack render <dir>` emits a Markdown review pack.
 
-Each command accepts exactly one directory argument and no options. Use `--help`
-or `-h` by itself to print usage. Extra targets, unknown options, combined help
-arguments, unknown commands, and missing directories print concise usage to
-standard error and exit nonzero before reading or writing fixture files.
+Each command accepts exactly one directory argument and no options, but the
+directory has command-specific behavior: `init` treats it as the destination to
+create, while `lint` and `render` treat it as an existing bundle to inspect.
+`lint` and `render` do not create or modify bundle files. Use `--help` or `-h` by
+itself to print usage. Extra targets, unknown options, combined help arguments,
+unknown commands, and missing directories print concise usage to standard error
+and exit nonzero before reading or writing fixture files.
 
 `init` creates all five required files only when none already exist. If the target
 contains any required fixture file, it exits nonzero, lists every conflict, and

@@ -225,3 +225,31 @@ test('CLI lint and render expose malformed read-only approval metadata', async (
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('CLI lint and render work on the shipped valid fixture bundle', () => {
+  const lint = spawnSync(process.execPath, ['./bin/connector-fixture-pack.js', 'lint', 'fixtures/crm-basic'], { encoding: 'utf8' });
+  assert.equal(lint.status, 0);
+  assert.equal(lint.stderr, '');
+  assert.equal(JSON.parse(lint.stdout).ok, true);
+
+  const render = spawnSync(process.execPath, ['./bin/connector-fixture-pack.js', 'render', 'fixtures/crm-basic'], { encoding: 'utf8' });
+  assert.equal(render.status, 0);
+  assert.equal(render.stderr, '');
+  assert.match(render.stdout, /^# Connector Fixture Review:/);
+  assert.match(render.stdout, /Lint status: pass/);
+});
+
+test('CLI reports an invalid bundle directory as a clean error', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'connector-fixture-pack-cli-invalid-'));
+  try {
+    const result = spawnSync(process.execPath, ['./bin/connector-fixture-pack.js', 'lint', root], { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr, '');
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.ok, false);
+    assert.ok(report.findings.some((finding) => finding.file === 'bundle.json' && /ENOENT/.test(finding.message)));
+    assert.doesNotMatch(result.stdout, /\n\s*at /);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -212,6 +212,25 @@ test("flags secret-like fixture values", async () => {
   assert.equal(report.findings.some((item) => item.message.includes("Secret-like value")), true);
 });
 
+test("flags synthetic GitHub fine-grained token values without echoing them", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "connector-fixture-pack-github-pat-"));
+  const token = `github_pat_${"A".repeat(30)}`;
+  try {
+    await initBundle(directory, { name: "github-pat" });
+    const requests = JSON.parse(await readFile(path.join(directory, "requests.json"), "utf8"));
+    requests[0].body = { note: token };
+    await writeFile(path.join(directory, "requests.json"), `${JSON.stringify(requests, null, 2)}\n`);
+
+    const report = await lintBundle(directory);
+    assert.equal(report.ok, false);
+    assert.ok(report.findings.some((item) => item.message.includes("Secret-like value") && item.file === "bundle"));
+    assert.ok(!report.findings.some((item) => item.message.includes(token)));
+    assert.ok(report.bundle["requests.json"][0].body.note.includes(token));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("flags sensitive assignments that use generic names", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "connector-fixture-pack-sensitive-values-"));
   try {

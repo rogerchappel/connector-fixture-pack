@@ -20,6 +20,20 @@ const required = [
 
 for (const file of required) {
   await access(file);
+  if (file.endsWith(".json")) {
+    try {
+      JSON.parse(await readFile(file, "utf8"));
+    } catch (error) {
+      throw new Error(`Invalid JSON in ${file}: ${error.message}`, { cause: error });
+    }
+  }
+  if (file.endsWith(".json")) {
+    try {
+      JSON.parse(await readFile(file, "utf8"));
+    } catch (error) {
+      throw new Error(`Invalid JSON in ${file}: ${error.message}`, { cause: error });
+    }
+  }
 }
 
 const pkg = JSON.parse(await readFile("package.json", "utf8"));

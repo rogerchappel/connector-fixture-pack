@@ -1025,3 +1025,35 @@ test("SARIF rendering maps lint findings to stable rules and source locations", 
   assert.ok(sarif.runs[0].results.every((item) => item.ruleId && item.locations[0].physicalLocation.artifactLocation.uri && item.locations[0].physicalLocation.region.startLine === 1));
   assert.ok(sarif.runs[0].tool.driver.rules.some((item) => item.id === sarif.runs[0].results[0].ruleId));
 });
+
+test("package check parses every required schema and fixture JSON", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const result = spawnSync(process.execPath, ["scripts/check-package.js"], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+
+test("package check parses every required schema and fixture JSON", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const result = spawnSync(process.execPath, ["scripts/check-package.js"], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("package check reports malformed required JSON path", async () => {
+  const { mkdtemp, writeFile, cp } = await import("node:fs/promises");
+  const { spawnSync } = await import("node:child_process");
+  const directory = await mkdtemp(path.join(tmpdir(), "connector-package-check-"));
+  try {
+    await cp("scripts/check-package.js", path.join(directory, "check-package.js"));
+    await cp("package.json", path.join(directory, "package.json"));
+    await cp(".github", directory, { recursive: true });
+    const required = ["README.md", "SKILL.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md", "package-lock.json", "docs/PRD.md", "docs/TASKS.md", "docs/ORCHESTRATION.md", "schemas/request.schema.json", "schemas/response.schema.json", "schemas/approval.schema.json", "schemas/redaction.schema.json", "fixtures/crm-basic/bundle.json"];
+    for (const file of required) await cp(file, path.join(directory, file), { recursive: true });
+    await writeFile(path.join(directory, "schemas/bundle.schema.json"), "{oops");
+    const result = spawnSync(process.execPath, ["check-package.js"], { cwd: directory, encoding: "utf8" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /schemas\/bundle\.schema\.json/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
